@@ -6,6 +6,7 @@ const { authRouter } = require('./modules/auth/auth-routes');
 const { userRouter } = require('./modules/users/user-routes');
 const { catalogRouter } = require('./modules/catalog/catalog-routes');
 const { adminRouter } = require('./modules/admin/admin-routes');
+const { commerceRouter } = require('./modules/commerce/commerce-routes');
 const { healthRouter } = require('./modules/health/health-routes');
 const { errorHandler } = require('./middleware/error-handler');
 const { AppError } = require('./shared/errors');
@@ -31,7 +32,7 @@ app.use(express.json({ limit: '32kb' }));
 app.use(express.urlencoded({ extended: false, limit: '8kb' }));
 
 app.use('/v1/health', healthRouter);
-app.use(['/v1/auth', '/v1/users', '/v1/catalog', '/v1/admin'], (_request, _response, next) => {
+app.use(['/v1/auth', '/v1/users', '/v1/catalog', '/v1/admin', '/v1'], (_request, _response, next) => {
   if (!process.env.DATABASE_URL) return next(new AppError(503, 'DATABASE_NOT_CONFIGURED', 'Database access is unavailable until DATABASE_URL is configured.'));
   return next();
 });
@@ -39,6 +40,7 @@ app.use('/v1/auth', authRouter);
 app.use('/v1/users', userRouter);
 app.use('/v1/catalog', catalogRouter);
 app.use('/v1/admin', adminRouter);
+app.use('/v1', commerceRouter);
 app.get('/docs/openapi.json', (_request, response) => response.json(openapi));
 app.use('/docs', helmet.contentSecurityPolicy({ directives: {
   defaultSrc: ["'self'"],

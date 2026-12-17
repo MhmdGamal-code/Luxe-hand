@@ -39,6 +39,9 @@ Required for authenticated/database-backed routes: `DATABASE_URL`, `JWT_ACCESS_S
 - Auth: `/v1/auth/{register,verify-email,resend-otp,login,refresh,logout,forgot-password,reset-password}`
 - Profile: `GET /v1/users/me`
 - Catalog: `GET /v1/catalog/categories`, `GET /v1/catalog/products`, `GET /v1/catalog/products/:id`
+- Customer cart: `GET/DELETE /v1/cart`, `POST /v1/cart/items`, `PATCH/DELETE /v1/cart/items/:productId`
+- Customer orders: `POST/GET /v1/orders`, `GET /v1/orders/:id` (all order reads are scoped to the authenticated customer)
+- Admin management: `/v1/admin/*`
 - OpenAPI: `GET /docs/openapi.json`
 - Swagger UI: `/docs`
 
@@ -56,4 +59,4 @@ See `docs/openapi.js` for request shapes and documented responses. Yemeni phone 
 
 ## Current phase boundaries
 
-Cart mutations, checkout, payment provider confirmation, admin management, account controls, and audit-log administration are not implemented yet. The schema anticipates those modules; only the authentication/catalog foundation is included in this phase. Admin bootstrap/promotion must be added through a separately authorized workflow and must never be exposed as public self-service registration.
+Customer cart and order endpoints plus admin management are implemented. Order creation reserves inventory transactionally, snapshots item prices, and records payment as pending; it does not initiate or confirm Jawali or Al-Kuraimi payments. Admin cancellation restores reserved inventory. Payment provider confirmation and account/profile changes beyond the current profile read remain separate work. Admin bootstrap must use a separately authorized workflow and must never be exposed as public self-service registration.

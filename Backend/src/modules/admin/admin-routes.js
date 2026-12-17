@@ -183,6 +183,14 @@ router.patch('/orders/:id/status', asyncHandler(async (request, response) => {
     if (status !== current.rows[0].status && !transitions[current.rows[0].status].includes(status)) {
       throw new AppError(409, 'INVALID_ORDER_TRANSITION', 'This order cannot transition to the requested status.');
     }
+    if (status === 'cancelled' && current.rows[0].status !== 'cancelled') {
+      await client.query(
+        `UPDATE products p SET stock = p.stock + reserved.quantity, updated_at = now()
+           FROM (SELECT product_id, sum(quantity)::int AS quantity FROM order_items WHERE order_id = $1 GROUP BY product_id) reserved
+          WHERE p.id = reserved.product_id`,
+        [id],
+      );
+    }
     const updated = await client.query('UPDATE orders SET status = $2, updated_at = now() WHERE id = $1 RETURNING *', [id, status]);
     await audit(client, request.user.id, 'admin.order.status_updated', 'order', id, { from: current.rows[0].status, to: status });
     await client.query('COMMIT');
