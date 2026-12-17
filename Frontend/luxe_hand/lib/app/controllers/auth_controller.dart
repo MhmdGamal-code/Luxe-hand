@@ -133,6 +133,7 @@ class AuthController extends GetxController {
       'AUTH_NOT_CONFIGURED' => 'خدمة الدخول غير جاهزة حالياً.',
       'EMAIL_NOT_CONFIGURED' => 'خدمة البريد الإلكتروني غير متاحة حالياً.',
       'DATABASE_NOT_CONFIGURED' => 'خدمة الحسابات غير جاهزة حالياً.',
+      'API_NOT_CONFIGURED' => 'إعداد الاتصال الآمن بالخادم غير مكتمل.',
       'INVALID_CODE' => 'الرمز غير صحيح أو انتهت صلاحيته.',
       _ => 'لم نتمكن من إتمام الطلب. حاول مرة أخرى لاحقاً.',
     };

@@ -47,6 +47,8 @@ class ApiClient {
     bool authenticated = false,
     bool retryAfterRefresh = true,
   }) async {
+    final configurationError = AppConfig.apiConfigurationError;
+    if (configurationError != null) throw ApiException('API_NOT_CONFIGURED', configurationError);
     final uri = Uri.parse('${AppConfig.apiBaseUrl}$path');
     final headers = <String, String>{'Accept': 'application/json'};
     if (body != null) headers['Content-Type'] = 'application/json';

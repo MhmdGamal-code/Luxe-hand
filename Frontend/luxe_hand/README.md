@@ -6,7 +6,7 @@ Arabic-first Flutter storefront for Lux Hand, a Yemeni handmade-goods business. 
 
 Resolve the packages listed in `pubspec.yaml` with your Flutter IDE or Flutter SDK, then run the `luxe_hand` app. The default API URL targets a local backend: Android emulator uses `http://10.0.2.2:4000/v1`; Flutter web and iOS simulator use `http://localhost:4000/v1` (iOS may require a local HTTPS endpoint because of App Transport Security).
 
-For a deployed API, configure the public base URL at build time with `LUX_HAND_API_URL` using your Flutter build system. Never put credentials or private keys in the Flutter app.
+For a deployed API, configure the public base URL at build time with `LUX_HAND_API_URL` using your Flutter build system. Release builds reject missing or non-HTTPS API URLs. Never put credentials or private keys in the Flutter app.
 
 ## Structure
 

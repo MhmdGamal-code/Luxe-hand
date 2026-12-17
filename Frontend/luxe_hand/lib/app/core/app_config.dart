@@ -6,6 +6,16 @@ class AppConfig {
   static const _configuredApiUrl = String.fromEnvironment('LUX_HAND_API_URL');
   static const whatsappPhone = '967770030074';
 
+  static String? get apiConfigurationError {
+    if (!kReleaseMode) return null;
+    if (_configuredApiUrl.isEmpty) return 'Set the production API URL before building a release.';
+    final uri = Uri.tryParse(_configuredApiUrl);
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
+      return 'The production API URL must use HTTPS.';
+    }
+    return null;
+  }
+
   static String get apiBaseUrl {
     if (_configuredApiUrl.isNotEmpty) {
       return _configuredApiUrl.replaceFirst(RegExp(r'/$'), '');
