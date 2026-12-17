@@ -46,7 +46,7 @@ class _ResetPasswordViewState extends State<ResetPasswordView> {
                     textDirection: TextDirection.ltr,
                     maxLength: 6,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
-                    decoration: const InputDecoration(labelText: 'رمز التحقق', counterText: '', prefixIcon: Icon(Icons.password_outlined)),
+                    decoration: const InputDecoration(labelText: 'رمز التحقق', counterText: '', prefixIcon: Icon(Icons.lock_outline)),
                     validator: (value) => value == null || !RegExp(r'^\d{6}$').hasMatch(value) ? 'أدخل الرمز المكوّن من ٦ أرقام.' : null,
                   ),
                   const SizedBox(height: 14),

@@ -33,7 +33,7 @@ class _ForgotPasswordViewState extends State<ForgotPasswordView> {
               child: Form(
                 key: _formKey,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  const Icon(Icons.lock_reset_outlined, size: 46, color: LuxColors.gold),
+                  const Icon(Icons.lock_outline, size: 46, color: LuxColors.gold),
                   const SizedBox(height: 24),
                   Text('استعادة كلمة المرور', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
                   const SizedBox(height: 8),

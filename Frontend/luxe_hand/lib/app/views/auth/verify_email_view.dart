@@ -32,7 +32,7 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  const Icon(Icons.mark_email_read_outlined, size: 48, color: LuxColors.gold),
+                  const Icon(Icons.email_outlined, size: 48, color: LuxColors.gold),
                   const SizedBox(height: 22),
                   Text('تحقق من بريدك', textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
                   const SizedBox(height: 9),

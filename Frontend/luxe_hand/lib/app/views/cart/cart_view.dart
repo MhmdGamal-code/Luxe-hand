@@ -36,7 +36,7 @@ class CartView extends StatelessWidget {
                         height: 82,
                         child: line.product.imageUrl == null
                             ? const ColoredBox(color: LuxColors.charcoal, child: Icon(Icons.spa_outlined, color: LuxColors.gold))
-                            : Image.network(line.product.imageUrl!, fit: BoxFit.cover, errorBuilder: (context, error, stackTrace) => const ColoredBox(color: LuxColors.charcoal, child: Icon(Icons.spa_outlined, color: LuxColors.gold))),
+                            : Image.network(line.product.imageUrl!, semanticLabel: line.product.nameAr, fit: BoxFit.cover, errorBuilder: (context, error, stackTrace) => const ColoredBox(color: LuxColors.charcoal, child: Icon(Icons.spa_outlined, color: LuxColors.gold))),
                       ),
                     ),
                     const SizedBox(width: 13),

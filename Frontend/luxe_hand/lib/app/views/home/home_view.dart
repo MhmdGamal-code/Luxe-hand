@@ -140,7 +140,7 @@ class _HomeViewState extends State<HomeView> {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                Image.asset('assets/images/lux-hand-atelier.png', fit: BoxFit.cover),
+                Image.asset('assets/images/lux-hand-atelier.png', fit: BoxFit.cover, excludeFromSemantics: true),
                 const DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
