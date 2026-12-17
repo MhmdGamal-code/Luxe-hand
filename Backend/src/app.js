@@ -6,13 +6,14 @@ const { authRouter } = require('./modules/auth/auth-routes');
 const { userRouter } = require('./modules/users/user-routes');
 const { catalogRouter } = require('./modules/catalog/catalog-routes');
 const { adminRouter } = require('./modules/admin/admin-routes');
-const { commerceRouter } = require('./modules/commerce/commerce-routes');
+const { createCommerceRouter } = require('./modules/commerce/commerce-routes');
 const { healthRouter } = require('./modules/health/health-routes');
 const { errorHandler } = require('./middleware/error-handler');
 const { AppError } = require('./shared/errors');
 const openapi = require('../docs/openapi');
 
 const app = express();
+const commerceRouter = createCommerceRouter();
 const allowedOrigins = (process.env.CORS_ORIGINS || 'http://localhost:3000,http://localhost:8080')
   .split(',').map((origin) => origin.trim()).filter(Boolean);
 

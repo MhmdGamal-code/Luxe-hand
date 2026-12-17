@@ -27,7 +27,7 @@ docs/           OpenAPI definition
 2. Install dependencies with your package manager (`npm install`).
 3. Provide runtime configuration in the deployment environment or a local ignored `.env` file. Start from `.env.example` and supply actual secret values securely; do not commit `.env`.
 4. Apply `migrations/001_initial_schema.sql` yourself only when you choose to provision the database. **The server does not run migrations or seeds.**
-5. Start with `npm start`; run tests with `npm test`.
+5. Start with `npm start`; run tests with `npm test`. The commerce database integration test is skipped by default. To enable it, set `TEST_DATABASE_URL` to a dedicated disposable database whose database name contains `test`; the test creates and drops a unique schema and applies the existing migration only inside that schema.
 
 Required for authenticated/database-backed routes: `DATABASE_URL`, `JWT_ACCESS_SECRET`, and `JWT_REFRESH_SECRET`. JWT secrets must each contain at least 32 bytes and be distinct. Email OTP delivery additionally requires SMTP settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`). Missing auth keys make auth fail closed; missing email settings returns a service-unavailable error rather than pretending a code was sent. The connected Neon variables may supply the database connection automatically in Vercel, but no credentials are stored in source.
 

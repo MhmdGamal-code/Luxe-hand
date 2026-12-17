@@ -5,6 +5,7 @@ const { authenticate } = require('../../middleware/authenticate');
 const { asyncHandler } = require('../../middleware/async-handler');
 const { AppError } = require('../../shared/errors');
 
+function createCommerceRouter({ databasePool = pool, authenticateMiddleware = authenticate } = {}) {
 const router = express.Router();
 const uuid = z.string().uuid();
 const addItemSchema = z.object({ productId: uuid, quantity: z.number().int().min(1).max(99) }).strict();
@@ -62,18 +63,18 @@ async function loadCart(client, cartId) {
   return { id: cartId, items: result.rows, subtotal: subtotalResult.rows[0].subtotal, currency: 'YER' };
 }
 
-router.use(authenticate);
+router.use(authenticateMiddleware);
 
 router.get('/cart', asyncHandler(async (request, response) => {
-  const result = await pool.query('SELECT id FROM carts WHERE user_id = $1', [request.user.id]);
+  const result = await databasePool.query('SELECT id FROM carts WHERE user_id = $1', [request.user.id]);
   if (!result.rows[0]) return response.json({ data: { id: null, items: [], subtotal: '0.00', currency: 'YER' } });
-  const cart = await loadCart(pool, result.rows[0].id);
+  const cart = await loadCart(databasePool, result.rows[0].id);
   return response.json({ data: cart });
 }));
 
 router.post('/cart/items', asyncHandler(async (request, response) => {
   const input = parse(addItemSchema, request.body);
-  const client = await pool.connect();
+  const client = await databasePool.connect();
   try {
     await client.query('BEGIN');
     const cartId = await getCartId(client, request.user.id);
@@ -103,7 +104,7 @@ router.post('/cart/items', asyncHandler(async (request, response) => {
 router.patch('/cart/items/:productId', asyncHandler(async (request, response) => {
   if (!uuid.safeParse(request.params.productId).success) throw new AppError(400, 'VALIDATION_ERROR', 'Product id must be a UUID.');
   const { quantity } = parse(quantitySchema, request.body);
-  const client = await pool.connect();
+  const client = await databasePool.connect();
   try {
     await client.query('BEGIN');
     const cartId = await getCartId(client, request.user.id);
@@ -128,7 +129,7 @@ router.patch('/cart/items/:productId', asyncHandler(async (request, response) =>
 
 router.delete('/cart/items/:productId', asyncHandler(async (request, response) => {
   if (!uuid.safeParse(request.params.productId).success) throw new AppError(400, 'VALIDATION_ERROR', 'Product id must be a UUID.');
-  const client = await pool.connect();
+  const client = await databasePool.connect();
   try {
     await client.query('BEGIN');
     const cartId = await getCartId(client, request.user.id);
@@ -146,7 +147,7 @@ router.delete('/cart/items/:productId', asyncHandler(async (request, response) =
 }));
 
 router.delete('/cart', asyncHandler(async (request, response) => {
-  const client = await pool.connect();
+  const client = await databasePool.connect();
   try {
     await client.query('BEGIN');
     const cartId = await getCartId(client, request.user.id);
@@ -164,7 +165,7 @@ router.delete('/cart', asyncHandler(async (request, response) => {
 
 router.post('/orders', asyncHandler(async (request, response) => {
   const input = parse(createOrderSchema, request.body);
-  const client = await pool.connect();
+  const client = await databasePool.connect();
   try {
     await client.query('BEGIN');
     const cartResult = await client.query('SELECT id FROM carts WHERE user_id = $1 FOR UPDATE', [request.user.id]);
@@ -226,7 +227,7 @@ router.post('/orders', asyncHandler(async (request, response) => {
 
 router.get('/orders', asyncHandler(async (request, response) => {
   const { page, limit } = parse(paginationSchema, request.query);
-  const result = await pool.query(
+  const result = await databasePool.query(
     `SELECT id, total, currency, status, payment_method, payment_status, created_at, updated_at
        FROM orders WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3`,
     [request.user.id, limit, (page - 1) * limit],
@@ -236,13 +237,13 @@ router.get('/orders', asyncHandler(async (request, response) => {
 
 router.get('/orders/:id', asyncHandler(async (request, response) => {
   if (!uuid.safeParse(request.params.id).success) throw new AppError(400, 'VALIDATION_ERROR', 'Order id must be a UUID.');
-  const order = await pool.query(
+  const order = await databasePool.query(
     `SELECT id, total, currency, status, payment_method, payment_status, address, created_at, updated_at
        FROM orders WHERE id = $1 AND user_id = $2`,
     [request.params.id, request.user.id],
   );
   if (!order.rows[0]) throw new AppError(404, 'ORDER_NOT_FOUND', 'Order not found.');
-  const items = await pool.query(
+  const items = await databasePool.query(
     `SELECT oi.id, oi.product_id, p.name_ar, oi.quantity, oi.unit_price
        FROM order_items oi JOIN products p ON p.id = oi.product_id
       WHERE oi.order_id = $1 ORDER BY oi.created_at`,
@@ -251,4 +252,7 @@ router.get('/orders/:id', asyncHandler(async (request, response) => {
   response.json({ data: { ...order.rows[0], items: items.rows } });
 }));
 
-module.exports = { commerceRouter: router };
+return router;
+}
+
+module.exports = { createCommerceRouter };
