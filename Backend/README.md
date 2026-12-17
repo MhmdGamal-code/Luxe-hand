@@ -1,0 +1,59 @@
+# Lux Hand API
+
+Node.js + Express REST API for the Lux Hand commerce application. This phase lays down the layered API, customer authentication, public catalog reads, and the initial PostgreSQL schema. The schema file is intentionally **not applied** to the connected database.
+
+## Stack and layout
+
+- Node.js / Express 5, CommonJS
+- PostgreSQL through `pg` and parameterized queries
+- Routes → controllers → services → repositories
+- JWT access tokens (15 minutes) and rotating, opaque-to-storage refresh tokens (30 days)
+- bcrypt password hashing, email OTP verification, lockout and throttling
+- Zod validation, Helmet, allowlisted CORS, OpenAPI/Swagger UI
+
+```text
+src/
+  config/       PostgreSQL pool
+  middleware/   authentication, errors, async boundary
+  modules/      auth, users, catalog, health
+  shared/       application errors
+migrations/     SQL schema files (not applied automatically)
+docs/           OpenAPI definition
+```
+
+## Run locally
+
+1. Install Node.js 20 or newer.
+2. Install dependencies with your package manager (`npm install`).
+3. Provide runtime configuration in the deployment environment or a local ignored `.env` file. Start from `.env.example` and supply actual secret values securely; do not commit `.env`.
+4. Apply `migrations/001_initial_schema.sql` yourself only when you choose to provision the database. **The server does not run migrations or seeds.**
+5. Start with `npm start`; run tests with `npm test`.
+
+Required for authenticated/database-backed routes: `DATABASE_URL`, `JWT_ACCESS_SECRET`, and `JWT_REFRESH_SECRET`. JWT secrets must each contain at least 32 bytes and be distinct. Email OTP delivery additionally requires SMTP settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`). Missing auth keys make auth fail closed; missing email settings returns a service-unavailable error rather than pretending a code was sent. The connected Neon variables may supply the database connection automatically in Vercel, but no credentials are stored in source.
+
+`CORS_ORIGINS` is a comma-separated exact-origin allowlist. Configure only trusted app origins. `TRUST_PROXY=true` should be used only behind a trusted proxy. Production deployments must use HTTPS.
+
+## API
+
+- Health: `GET /v1/health`
+- Auth: `/v1/auth/{register,verify-email,resend-otp,login,refresh,logout,forgot-password,reset-password}`
+- Profile: `GET /v1/users/me`
+- Catalog: `GET /v1/catalog/categories`, `GET /v1/catalog/products`, `GET /v1/catalog/products/:id`
+- OpenAPI: `GET /docs/openapi.json`
+- Swagger UI: `/docs`
+
+See `docs/openapi.js` for request shapes and documented responses. Yemeni phone numbers are validated as 9 digits beginning with `7`, without country code. Prices are represented in YER in the schema.
+
+## Security notes
+
+- Passwords use bcrypt cost 12. OTPs and refresh credentials are stored only as SHA-256 digests.
+- OTP validity is ten minutes with at most five verification attempts; auth endpoints have IP rate limiting.
+- Refresh rotation is transactional and one-time. Password resets revoke existing refresh tokens.
+- Account lockout begins after five failed passwords and lasts fifteen minutes.
+- Protected requests re-check active/verified account state; roles come from PostgreSQL, not token input.
+- SQL values are parameterized. Request bodies are size-limited and validated. Errors omit SQL and credential details.
+- No migration, seed, or database script is run by the application.
+
+## Current phase boundaries
+
+Cart mutations, checkout, payment provider confirmation, admin management, account controls, and audit-log administration are not implemented yet. The schema anticipates those modules; only the authentication/catalog foundation is included in this phase. Admin bootstrap/promotion must be added through a separately authorized workflow and must never be exposed as public self-service registration.
