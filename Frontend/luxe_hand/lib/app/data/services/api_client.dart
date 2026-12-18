@@ -40,6 +40,9 @@ class ApiClient {
   }) =>
       _send('PATCH', path, body: body, authenticated: authenticated);
 
+  Future<Map<String, dynamic>> delete(String path, {bool authenticated = false}) =>
+      _send('DELETE', path, authenticated: authenticated);
+
   Future<Map<String, dynamic>> _send(
     String method,
     String path, {
@@ -67,6 +70,8 @@ class ApiClient {
           response = await _client.post(uri, headers: headers, body: body == null ? null : jsonEncode(body));
         case 'PATCH':
           response = await _client.patch(uri, headers: headers, body: body == null ? null : jsonEncode(body));
+        case 'DELETE':
+          response = await _client.delete(uri, headers: headers);
         default:
           response = await _client.get(uri, headers: headers);
       }

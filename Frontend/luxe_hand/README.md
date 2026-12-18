@@ -17,6 +17,8 @@ For a deployed API, configure the public base URL at build time with `LUX_HAND_A
 
 ## Backend connection status
 
-Authentication, email verification, password reset, current-user lookup, and public catalog reads target the routes currently present in `Backend/`. Cart items are session-only for now. Checkout/payment and admin actions are intentionally presented as unavailable until their corresponding server routes and server-side authorization are implemented. Product/category content is read from the API; no sample catalog data is embedded in the app.
+The app reads the live catalog from Neon through the Express API. Signed-in customers can sync their cart to the database and submit orders; prices and stock are revalidated by the server. The admin dashboard reads store metrics and orders, and order status changes are authorized by the backend. Access and refresh tokens use platform secure storage; theme and font-size preferences remain device settings.
 
-Theme and font-size preferences are stored on-device. Access and refresh tokens are stored using platform secure storage. Apply database migrations separately when the database owner is ready; this app work does not run migrations or seed data.
+The connected Neon database is provisioned and has the four starter categories and products from the supplied SQL. Placeholder `.example` image URLs were omitted so the app uses its normal image fallback until real product images are added. The provided SQL creates PostgreSQL roles and RLS policies that do not fit this Neon/API setup, so the existing `customer`/`admin` model and backend authorization are retained. No default administrator or password is created.
+
+For deployed Flutter builds, set `LUX_HAND_API_URL` to the HTTPS API base ending in `/v1`. Flutter Web additionally requires its exact origin in the backend `CORS_ORIGINS` allowlist. Jawali and Al-Kuraimi orders are recorded as pending; this app does not collect or confirm wallet payments.

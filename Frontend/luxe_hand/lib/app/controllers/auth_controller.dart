@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 
+import 'cart_controller.dart';
 import '../data/models/user.dart';
 import '../data/repositories/auth_repository.dart';
 import '../data/services/api_client.dart';
@@ -17,11 +18,16 @@ class AuthController extends GetxController {
 
   Future<void> restoreSession() async {
     final accessToken = await Get.find<SessionStore>().readAccessToken();
-    if (accessToken == null) return;
+    if (accessToken == null) {
+      Get.find<CartController>().resetLocal();
+      return;
+    }
     try {
       user.value = await _repository.currentUser();
+      await Get.find<CartController>().load();
     } on ApiException {
       user.value = null;
+      Get.find<CartController>().resetLocal();
     }
   }
 
@@ -29,6 +35,7 @@ class AuthController extends GetxController {
     isLoading.value = true;
     try {
       user.value = await _repository.login(email: email, password: password);
+      await Get.find<CartController>().load();
       Get.offAllNamed('/home');
       return true;
     } on ApiException catch (error) {
@@ -119,6 +126,7 @@ class AuthController extends GetxController {
       await Get.find<SessionStore>().clear();
     } finally {
       user.value = null;
+      Get.find<CartController>().resetLocal();
       isLoading.value = false;
       Get.offAllNamed('/home');
     }

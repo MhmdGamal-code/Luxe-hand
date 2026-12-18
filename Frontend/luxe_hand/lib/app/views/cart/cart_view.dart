@@ -5,19 +5,43 @@ import '../../controllers/cart_controller.dart';
 import '../../theme/app_theme.dart';
 import '../widgets/empty_state.dart';
 
-class CartView extends StatelessWidget {
+class CartView extends StatefulWidget {
   const CartView({super.key});
 
   @override
+  State<CartView> createState() => _CartViewState();
+}
+
+class _CartViewState extends State<CartView> {
+  late final CartController _cart;
+
+  @override
+  void initState() {
+    super.initState();
+    _cart = Get.find<CartController>();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _cart.load());
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final cart = Get.find<CartController>();
     return Scaffold(
       appBar: AppBar(title: const Text('سلة المشتريات')),
       body: Obx(() {
-        if (cart.lines.isEmpty) {
+        if (_cart.isLoading.value && _cart.lines.isEmpty) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (_cart.lines.isEmpty && _cart.errorCode.value.isNotEmpty) {
+          return Center(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const EmptyState(title: 'تعذر تحميل السلة', message: 'تحقق من اتصالك ثم حاول مرة أخرى.', icon: Icons.wifi_off_outlined),
+              TextButton.icon(onPressed: _cart.load, icon: const Icon(Icons.refresh), label: const Text('إعادة المحاولة')),
+            ]),
+          );
+        }
+        if (_cart.lines.isEmpty) {
           return const Center(child: EmptyState(title: 'سلتك فارغة', message: 'أضف قطعة يدوية من المتجر لتظهر هنا.', icon: Icons.shopping_bag_outlined));
         }
-        final lines = cart.lines.values.toList(growable: false);
+        final lines = _cart.lines.values.toList(growable: false);
         return ListView.separated(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 26),
           itemCount: lines.length + 2,
@@ -46,11 +70,11 @@ class CartView extends StatelessWidget {
                       Text('${line.product.price.toStringAsFixed(0)} ر.ي', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: LuxColors.gold, fontWeight: FontWeight.w700)),
                       const SizedBox(height: 8),
                       Row(children: [
-                        _QuantityButton(icon: Icons.remove, label: 'تقليل الكمية', onTap: () => cart.decrement(line.product.id)),
+                        _QuantityButton(icon: Icons.remove, label: 'تقليل الكمية', onTap: _cart.isMutating.value ? null : () => _cart.decrement(line.product.id)),
                         Padding(padding: const EdgeInsets.symmetric(horizontal: 13), child: Text('${line.quantity}', style: Theme.of(context).textTheme.titleSmall)),
-                        _QuantityButton(icon: Icons.add, label: 'زيادة الكمية', onTap: () => cart.increment(line.product.id)),
+                        _QuantityButton(icon: Icons.add, label: 'زيادة الكمية', onTap: _cart.isMutating.value ? null : () => _cart.increment(line.product.id)),
                         const Spacer(),
-                        IconButton(tooltip: 'إزالة من السلة', onPressed: () => cart.remove(line.product.id), icon: const Icon(Icons.delete_outline, color: LuxColors.stone)),
+                        IconButton(tooltip: 'إزالة من السلة', onPressed: _cart.isMutating.value ? null : () => _cart.remove(line.product.id), icon: const Icon(Icons.delete_outline, color: LuxColors.stone)),
                       ]),
                     ])),
                   ]),
@@ -62,17 +86,17 @@ class CartView extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.all(18),
                   child: Column(children: [
-                    Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [const Text('المجموع الفرعي'), Text('${cart.subtotal.toStringAsFixed(0)} ر.ي', style: Theme.of(context).textTheme.titleMedium?.copyWith(color: LuxColors.gold, fontWeight: FontWeight.w800))]),
+                    Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [const Text('المجموع الفرعي'), Text('${_cart.subtotal.toStringAsFixed(0)} ر.ي', style: Theme.of(context).textTheme.titleMedium?.copyWith(color: LuxColors.gold, fontWeight: FontWeight.w800))]),
                     const SizedBox(height: 8),
-                    Align(alignment: Alignment.centerRight, child: Text('تُحدّد رسوم التوصيل عند تفعيل إتمام الطلب.', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: LuxColors.stone))),
+                    Align(alignment: Alignment.centerRight, child: Text('يُعاد التحقق من السعر والمخزون عند إرسال الطلب.', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: LuxColors.stone))),
                   ]),
                 ),
               );
             }
             return Column(children: [
-              ElevatedButton(onPressed: () => Get.toNamed('/checkout'), child: const Text('متابعة إلى إتمام الطلب')),
+              ElevatedButton(onPressed: _cart.isMutating.value ? null : () => Get.toNamed('/checkout'), child: const Text('متابعة إلى إتمام الطلب')),
               const SizedBox(height: 12),
-              Text('السلة مؤقتة على هذا الجهاز حتى تفعيل واجهات السلة والطلبات في الخادم.', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: LuxColors.stone, height: 1.5)),
+              Text('تُحفظ هذه السلة في حسابك وتتم مزامنتها مع المتجر.', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: LuxColors.stone, height: 1.5)),
             ]);
           },
         );
@@ -86,7 +110,7 @@ class _QuantityButton extends StatelessWidget {
 
   final IconData icon;
   final String label;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => SizedBox(

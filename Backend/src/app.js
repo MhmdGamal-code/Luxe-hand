@@ -42,6 +42,7 @@ app.use('/v1/users', userRouter);
 app.use('/v1/catalog', catalogRouter);
 app.use('/v1/admin', adminRouter);
 app.use('/v1', commerceRouter);
+app.get('/', (_request, response) => response.redirect('/docs'));
 app.get('/docs/openapi.json', (_request, response) => response.json(openapi));
 app.use('/docs', helmet.contentSecurityPolicy({ directives: {
   defaultSrc: ["'self'"],

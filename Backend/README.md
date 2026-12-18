@@ -1,6 +1,6 @@
 # Lux Hand API
 
-Node.js + Express REST API for the Lux Hand commerce application. This phase lays down the layered API, customer authentication, public catalog reads, and the initial PostgreSQL schema. The schema file is intentionally **not applied** to the connected database.
+Node.js + Express REST API for the Lux Hand commerce application. The API uses the connected Neon PostgreSQL database for authentication, the catalog, carts, and orders. The current Neon schema matches `migrations/001_initial_schema.sql`; `migrations/002_seed_catalog.sql` adds idempotent starter categories and products without the placeholder image URLs from the supplied setup script.
 
 ## Stack and layout
 
@@ -26,7 +26,7 @@ docs/           OpenAPI definition
 1. Install Node.js 20 or newer.
 2. Install dependencies with your package manager (`npm install`).
 3. Provide runtime configuration in the deployment environment or a local ignored `.env` file. Start from `.env.example` and supply actual secret values securely; do not commit `.env`.
-4. Apply `migrations/001_initial_schema.sql` yourself only when you choose to provision the database. **The server does not run migrations or seeds.**
+4. The connected Neon database is already provisioned. For a fresh database, apply `migrations/001_initial_schema.sql` followed by `migrations/002_seed_catalog.sql` through the approved database migration workflow. **The server does not run migrations or seeds.**
 5. Start with `npm start`; run tests with `npm test`. The commerce database integration test is skipped by default. To enable it, set `TEST_DATABASE_URL` to a dedicated disposable database whose database name contains `test`; the test creates and drops a unique schema and applies the existing migration only inside that schema.
 
 Required for authenticated/database-backed routes: `DATABASE_URL`, `JWT_ACCESS_SECRET`, and `JWT_REFRESH_SECRET`. JWT secrets must each contain at least 32 bytes and be distinct. Email OTP delivery additionally requires SMTP settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`). Missing auth keys make auth fail closed; missing email settings returns a service-unavailable error rather than pretending a code was sent. The connected Neon variables may supply the database connection automatically in Vercel, but no credentials are stored in source.
