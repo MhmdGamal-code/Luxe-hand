@@ -12,6 +12,7 @@ function assertEmailConfigured() {
 
 function getTransporter() {
   assertEmailConfigured();
+  const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS } = process.env;
   if (!transporter) {
     transporter = nodemailer.createTransport({
       host: SMTP_HOST,
