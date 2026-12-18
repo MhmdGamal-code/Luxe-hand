@@ -13,22 +13,33 @@ let databaseName = '';
 try {
   databaseName = new URL(testDatabaseUrl).pathname.replace(/^\//, '');
 } catch {}
+const allowNonTestDatabaseName = process.env.ALLOW_NON_TEST_DATABASE_NAME === 'true';
+let testDatabaseConnectionString = testDatabaseUrl;
+try {
+  const parsedTestDatabaseUrl = new URL(testDatabaseUrl);
+  if (['prefer', 'require', 'verify-ca'].includes(parsedTestDatabaseUrl.searchParams.get('sslmode'))) {
+    parsedTestDatabaseUrl.searchParams.set('sslmode', 'verify-full');
+  }
+  testDatabaseConnectionString = parsedTestDatabaseUrl.toString();
+} catch {}
 const skipReason = !testDatabaseUrl
   ? 'Set TEST_DATABASE_URL to a dedicated disposable database to run commerce integration tests.'
-  : !/test/i.test(databaseName)
-    ? 'TEST_DATABASE_URL must target a database whose name includes "test".'
-    : false;
+  : testDatabaseUrl === process.env.DATABASE_URL
+    ? 'TEST_DATABASE_URL must not be the same connection string as DATABASE_URL.'
+    : !/test/i.test(databaseName) && !allowNonTestDatabaseName
+      ? 'TEST_DATABASE_URL must target a database whose name includes "test", or ALLOW_NON_TEST_DATABASE_NAME must be explicitly enabled for a dedicated test database.'
+      : false;
 
 test('customer cart and order routes persist data and enforce customer ownership', { skip: skipReason }, async (t) => {
   const schema = `commerce_test_${require('node:crypto').randomUUID().replaceAll('-', '')}`;
-  const setupPool = new Pool({ connectionString: testDatabaseUrl, max: 1, connectionTimeoutMillis: 5000 });
+  const setupPool = new Pool({ connectionString: testDatabaseConnectionString, max: 1, connectionTimeoutMillis: 5000 });
   let isolatedPool;
   let server;
 
   try {
     await setupPool.query(`CREATE SCHEMA ${schema}`);
     isolatedPool = new Pool({
-      connectionString: testDatabaseUrl,
+      connectionString: testDatabaseConnectionString,
       max: 4,
       connectionTimeoutMillis: 5000,
       options: `-c search_path=${schema},public`,
