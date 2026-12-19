@@ -31,6 +31,7 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
   late final AnimationController _gridEntrance;
   Timer? _gridTimer;
   bool _gridStarted = false;
+  bool _motionChecked = false;
 
   @override
   void initState() {
@@ -40,6 +41,18 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
     _auth.restoreSession();
     _entrance = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..forward();
     _gridEntrance = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_motionChecked) return;
+    _motionChecked = true;
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      _entrance.value = 1;
+      _gridEntrance.value = 1;
+      _gridStarted = true;
+    }
   }
 
   @override

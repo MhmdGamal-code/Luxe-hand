@@ -22,11 +22,14 @@ class ProductCard extends StatelessWidget {
             aspectRatio: 1.08,
             child: product.imageUrl == null
                 ? const ColoredBox(color: LuxColors.charcoal, child: Center(child: Icon(Icons.spa_outlined, size: 32, color: LuxColors.gold)))
-                : Image.network(
-                    product.imageUrl!,
-                    semanticLabel: product.nameAr,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => const ColoredBox(color: LuxColors.charcoal, child: Center(child: Icon(Icons.spa_outlined, size: 32, color: LuxColors.gold))),
+                : LayoutBuilder(
+                    builder: (context, constraints) => Image.network(
+                      product.imageUrl!,
+                      semanticLabel: product.nameAr,
+                      fit: BoxFit.cover,
+                      cacheWidth: constraints.hasBoundedWidth ? (constraints.maxWidth * MediaQuery.devicePixelRatioOf(context)).round() : null,
+                      errorBuilder: (context, error, stackTrace) => const ColoredBox(color: LuxColors.charcoal, child: Center(child: Icon(Icons.spa_outlined, size: 32, color: LuxColors.gold))),
+                    ),
                   ),
           ),
           Padding(

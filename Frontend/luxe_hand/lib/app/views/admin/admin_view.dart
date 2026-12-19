@@ -5,6 +5,8 @@ import '../../controllers/auth_controller.dart';
 import '../../data/repositories/admin_repository.dart';
 import '../../data/services/api_client.dart';
 import '../../theme/app_theme.dart';
+import '../widgets/reveal.dart';
+import '../widgets/screen_entrance.dart';
 
 class AdminView extends StatefulWidget {
   const AdminView({super.key});
@@ -68,69 +70,84 @@ class _AdminViewState extends State<AdminView> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('إدارة Lux Hand'), actions: [IconButton(tooltip: 'تحديث البيانات', onPressed: _refresh, icon: const Icon(Icons.refresh))]),
-      body: RefreshIndicator(
-        onRefresh: _refresh,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-          children: [
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(color: LuxColors.charcoal, borderRadius: BorderRadius.circular(22)),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Icon(Icons.store, color: LuxColors.gold, size: 28),
-                const SizedBox(height: 14),
-                Text('أهلاً ${user.name}', style: Theme.of(context).textTheme.titleLarge?.copyWith(color: LuxColors.cream, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 7),
-                Text('بيانات مباشرة من قاعدة المتجر', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: LuxColors.stone)),
-              ]),
-            ),
-            const SizedBox(height: 22),
-            Text('ملخص المتجر', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
-            const SizedBox(height: 12),
-            FutureBuilder<Map<String, dynamic>>(
-              future: _dashboard,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
-                if (snapshot.hasError || !snapshot.hasData) return _RetryCard(message: 'تعذر تحميل ملخص المتجر.', onRetry: _refresh);
-                final data = snapshot.data!;
-                final products = _count(data['products'], 'total');
-                final categories = _count(data['categories'], 'total');
-                final users = _count(data['users'], 'total');
-                final orderData = data['orders'];
-                return Column(children: [
-                  Row(children: [
-                    Expanded(child: _MetricCard(title: 'المنتجات النشطة', value: _count(data['products'], 'active'), detail: 'من $products')),
-                    const SizedBox(width: 10),
-                    Expanded(child: _MetricCard(title: 'الفئات', value: _count(data['categories'], 'active'), detail: 'من $categories')),
+      body: ScreenEntrance(
+        builder: (context, entrance) => RefreshIndicator(
+          onRefresh: _refresh,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+            children: [
+              Reveal(
+                animation: entrance.at(0),
+                child: Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(color: LuxColors.charcoal, borderRadius: BorderRadius.circular(22)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Icon(Icons.store, color: LuxColors.gold, size: 28),
+                    const SizedBox(height: 14),
+                    Text('أهلاً ${user.name}', style: Theme.of(context).textTheme.titleLarge?.copyWith(color: LuxColors.cream, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 7),
+                    Text('بيانات مباشرة من قاعدة المتجر', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: LuxColors.stone)),
                   ]),
-                  const SizedBox(height: 10),
+                ),
+              ),
+              const SizedBox(height: 22),
+              Reveal(
+                animation: entrance.at(.08),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Text('ملخص المتجر', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 12),
+                  FutureBuilder<Map<String, dynamic>>(
+                    future: _dashboard,
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
+                      if (snapshot.hasError || !snapshot.hasData) return _RetryCard(message: 'تعذر تحميل ملخص المتجر.', onRetry: _refresh);
+                      final data = snapshot.data!;
+                      final products = _count(data['products'], 'total');
+                      final categories = _count(data['categories'], 'total');
+                      final users = _count(data['users'], 'total');
+                      final orderData = data['orders'];
+                      return Column(children: [
+                        Row(children: [
+                          Expanded(child: _MetricCard(title: 'المنتجات النشطة', value: _count(data['products'], 'active'), detail: 'من $products')),
+                          const SizedBox(width: 10),
+                          Expanded(child: _MetricCard(title: 'الفئات', value: _count(data['categories'], 'active'), detail: 'من $categories')),
+                        ]),
+                        const SizedBox(height: 10),
+                        Row(children: [
+                          Expanded(child: _MetricCard(title: 'العملاء', value: users, detail: 'حساب')),
+                          const SizedBox(width: 10),
+                          Expanded(child: _MetricCard(title: 'طلبات معلّقة', value: _count(orderData, 'pending'), detail: 'من ${_count(orderData, 'total')}')),
+                        ]),
+                        const SizedBox(height: 10),
+                        _MetricCard(title: 'إيراد مدفوع', value: '${data['paidRevenue'] ?? '0'} ر.ي', detail: 'الطلبات المؤكدة فقط'),
+                      ]);
+                    },
+                  ),
+                ]),
+              ),
+              const SizedBox(height: 24),
+              Reveal(
+                animation: entrance.at(.16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Row(children: [
-                    Expanded(child: _MetricCard(title: 'العملاء', value: users, detail: 'حساب')),
-                    const SizedBox(width: 10),
-                    Expanded(child: _MetricCard(title: 'طلبات معلّقة', value: _count(orderData, 'pending'), detail: 'من ${_count(orderData, 'total')}')),
+                    Expanded(child: Text('أحدث الطلبات', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700))),
+                    TextButton(onPressed: _refresh, child: const Text('تحديث')),
                   ]),
-                  const SizedBox(height: 10),
-                  _MetricCard(title: 'إيراد مدفوع', value: '${data['paidRevenue'] ?? '0'} ر.ي', detail: 'الطلبات المؤكدة فقط'),
-                ]);
-              },
-            ),
-            const SizedBox(height: 24),
-            Row(children: [
-              Expanded(child: Text('أحدث الطلبات', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700))),
-              TextButton(onPressed: _refresh, child: const Text('تحديث')),
-            ]),
-            const SizedBox(height: 8),
-            FutureBuilder<List<Map<String, dynamic>>>(
-              future: _orders,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
-                if (snapshot.hasError || !snapshot.hasData) return _RetryCard(message: 'تعذر تحميل الطلبات.', onRetry: _refresh);
-                if (snapshot.data!.isEmpty) return const Card(child: Padding(padding: EdgeInsets.all(20), child: Text('لا توجد طلبات حتى الآن.', textAlign: TextAlign.center)));
-                return Column(children: snapshot.data!.map((order) => _orderCard(context, order)).toList(growable: false));
-              },
-            ),
-          ],
+                  const SizedBox(height: 8),
+                  FutureBuilder<List<Map<String, dynamic>>>(
+                    future: _orders,
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
+                      if (snapshot.hasError || !snapshot.hasData) return _RetryCard(message: 'تعذر تحميل الطلبات.', onRetry: _refresh);
+                      if (snapshot.data!.isEmpty) return const Card(child: Padding(padding: EdgeInsets.all(20), child: Text('لا توجد طلبات حتى الآن.', textAlign: TextAlign.center)));
+                      return Column(children: snapshot.data!.map((order) => _orderCard(context, order)).toList(growable: false));
+                    },
+                  ),
+                ]),
+              ),
+            ],
+          ),
         ),
       ),
     );
