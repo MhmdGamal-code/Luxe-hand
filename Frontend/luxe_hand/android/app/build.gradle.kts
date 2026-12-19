@@ -1,9 +1,23 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+val releaseSigningPropertiesFile = rootProject.file("key.properties")
+val releaseSigningProperties = Properties().apply {
+    if (releaseSigningPropertiesFile.exists()) {
+        releaseSigningPropertiesFile.inputStream().use(::load)
+    }
+}
+
+val releaseStoreFile = releaseSigningProperties.getProperty("storeFile")?.let(::file)
+val releaseKeyAlias = releaseSigningProperties.getProperty("keyAlias")
+val releaseStorePassword = releaseSigningProperties.getProperty("storePassword")
+val releaseKeyPassword = releaseSigningProperties.getProperty("keyPassword")
 
 android {
     namespace = "com.example.luxe_hand"
@@ -30,13 +44,43 @@ android {
         versionName = flutter.versionName
     }
 
-    buildTypes {
-        release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+    signingConfigs {
+        create("release") {
+            keyAlias = releaseKeyAlias
+            keyPassword = releaseKeyPassword
+            storeFile = releaseStoreFile
+            storePassword = releaseStorePassword
         }
     }
+
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
+}
+
+tasks.register("validateReleaseSigning") {
+    doLast {
+        val missingProperties = listOf(
+            "storeFile" to releaseStoreFile,
+            "keyAlias" to releaseKeyAlias,
+            "storePassword" to releaseStorePassword,
+            "keyPassword" to releaseKeyPassword,
+        ).filter { (_, value) -> value == null || (value is String && value.isBlank()) }
+            .map { (name, _) -> name }
+
+        require(missingProperties.isEmpty()) {
+            "Android release signing is not configured. Add ${releaseSigningPropertiesFile.path} with: storeFile, keyAlias, storePassword, and keyPassword."
+        }
+        require(releaseStoreFile?.isFile == true) {
+            "Android release keystore was not found at the storeFile path in ${releaseSigningPropertiesFile.path}."
+        }
+    }
+}
+
+tasks.matching { it.name == "assembleRelease" || it.name == "bundleRelease" }.configureEach {
+    dependsOn("validateReleaseSigning")
 }
 
 flutter {
