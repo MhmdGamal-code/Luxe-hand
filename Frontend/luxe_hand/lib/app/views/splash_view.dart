@@ -43,14 +43,9 @@ class _SplashViewState extends State<SplashView> with SingleTickerProviderStateM
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 76,
-                  height: 76,
-                  decoration: BoxDecoration(
-                    border: Border.all(color: LuxColors.gold, width: 1.2),
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  child: const Icon(Icons.spa_outlined, size: 34, color: LuxColors.gold),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(24),
+                  child: Image.asset('assets/icon/app_icon.png', width: 76, height: 76, fit: BoxFit.cover),
                 ),
                 const SizedBox(height: 22),
                 Text('Lux Hand', style: Theme.of(context).textTheme.headlineMedium?.copyWith(letterSpacing: 2, fontWeight: FontWeight.w700)),
