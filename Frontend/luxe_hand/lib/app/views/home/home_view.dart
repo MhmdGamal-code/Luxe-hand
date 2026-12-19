@@ -109,7 +109,7 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
               ),
               SliverToBoxAdapter(child: Reveal(animation: _section(.24), child: _categorySection(context))),
               SliverToBoxAdapter(key: _productsKey, child: Reveal(animation: _section(.32), child: _productHeading(context))),
-              SliverToBoxAdapter(child: Reveal(animation: _section(.4), child: _productsList(context))),
+              Obx(() => SliverMainAxisGroup(slivers: _productSlivers(context))),
               SliverToBoxAdapter(child: Reveal(animation: _section(.5), child: _footer(context))),
               const SliverToBoxAdapter(child: SizedBox(height: 24)),
             ],
@@ -277,51 +277,70 @@ class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
         ]),
       );
 
-  Widget _productsList(BuildContext context) => Obx(() {
-        if (_catalog.isLoading.value && _catalog.products.isEmpty) {
-          return const Padding(padding: EdgeInsets.all(36), child: Center(child: CircularProgressIndicator()));
-        }
-        if (_catalog.errorCode.value.isNotEmpty && _catalog.products.isEmpty) {
-          return Column(children: [
-            const EmptyState(title: 'تعذر تحميل المنتجات', message: 'تحقق من اتصالك ثم حاول مرة أخرى.', icon: Icons.wifi_off_outlined),
-            TextButton.icon(onPressed: _catalog.load, icon: const Icon(Icons.refresh), label: const Text('إعادة المحاولة')),
-          ]);
-        }
-        final products = _catalog.visibleProducts;
-        if (products.isEmpty) {
-          return const EmptyState(title: 'لا توجد منتجات معروضة الآن', message: 'ستظهر هنا القطع المتاحة فور نشرها في المتجر.');
-        }
-        _startGridEntrance();
-        final columns = MediaQuery.sizeOf(context).width >= 700 ? 3 : 2;
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-          child: Column(children: [
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: products.length,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: columns,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: columns == 3 ? .7 : MediaQuery.sizeOf(context).width < 360 ? .56 : .63,
-              ),
-              itemBuilder: (context, index) => Reveal(
-                animation: _gridItem(index),
-                offset: 14,
-                child: ProductCard(product: products[index]),
-              ),
+  List<Widget> _productSlivers(BuildContext context) {
+    if (_catalog.isLoading.value && _catalog.products.isEmpty) {
+      return const [
+        SliverToBoxAdapter(child: Padding(padding: EdgeInsets.all(36), child: Center(child: CircularProgressIndicator()))),
+      ];
+    }
+    if (_catalog.errorCode.value.isNotEmpty && _catalog.products.isEmpty) {
+      return [
+        SliverToBoxAdapter(
+          child: Reveal(
+            animation: _section(.4),
+            child: Column(children: [
+              const EmptyState(title: 'تعذر تحميل المنتجات', message: 'تحقق من اتصالك ثم حاول مرة أخرى.', icon: Icons.wifi_off_outlined),
+              TextButton.icon(onPressed: _catalog.load, icon: const Icon(Icons.refresh), label: const Text('إعادة المحاولة')),
+            ]),
+          ),
+        ),
+      ];
+    }
+    final products = _catalog.visibleProducts;
+    if (products.isEmpty) {
+      return [
+        SliverToBoxAdapter(
+          child: Reveal(
+            animation: _section(.4),
+            child: const EmptyState(title: 'لا توجد منتجات معروضة الآن', message: 'ستظهر هنا القطع المتاحة فور نشرها في المتجر.'),
+          ),
+        ),
+      ];
+    }
+    _startGridEntrance();
+    final width = MediaQuery.sizeOf(context).width;
+    final columns = width >= 700 ? 3 : 2;
+    return [
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+        sliver: SliverGrid(
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: columns,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            childAspectRatio: columns == 3 ? .7 : width < 360 ? .56 : .63,
+          ),
+          delegate: SliverChildBuilderDelegate(
+            (context, index) => Reveal(
+              animation: _gridItem(index),
+              offset: 14,
+              child: ProductCard(product: products[index]),
             ),
-            if (_catalog.hasMore.value) ...[
-              const SizedBox(height: 16),
-              if (_catalog.isLoadingMore.value)
-                const Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator())
-              else
-                OutlinedButton(onPressed: _catalog.loadNextPage, child: const Text('عرض المزيد')),
-            ],
-          ]),
-        );
-      });
+            childCount: products.length,
+          ),
+        ),
+      ),
+      if (_catalog.hasMore.value)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+            child: _catalog.isLoadingMore.value
+                ? const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator()))
+                : OutlinedButton(onPressed: _catalog.loadNextPage, child: const Text('عرض المزيد')),
+          ),
+        ),
+    ];
+  }
 
   void _scrollToProducts() {
     final target = _productsKey.currentContext;
