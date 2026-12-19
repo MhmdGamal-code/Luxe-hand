@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -8,6 +10,7 @@ import '../../controllers/catalog_controller.dart';
 import '../../core/app_config.dart';
 import '../../theme/app_theme.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/reveal.dart';
 import '../widgets/section_heading.dart';
 import 'product_card.dart';
 
@@ -18,12 +21,16 @@ class HomeView extends StatefulWidget {
   State<HomeView> createState() => _HomeViewState();
 }
 
-class _HomeViewState extends State<HomeView> {
+class _HomeViewState extends State<HomeView> with TickerProviderStateMixin {
   final _searchController = TextEditingController();
   final _scrollController = ScrollController();
   final _productsKey = GlobalKey();
   late final CatalogController _catalog;
   late final AuthController _auth;
+  late final AnimationController _entrance;
+  late final AnimationController _gridEntrance;
+  Timer? _gridTimer;
+  bool _gridStarted = false;
 
   @override
   void initState() {
@@ -31,13 +38,37 @@ class _HomeViewState extends State<HomeView> {
     _catalog = Get.find<CatalogController>();
     _auth = Get.find<AuthController>();
     _auth.restoreSession();
+    _entrance = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..forward();
+    _gridEntrance = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
   }
 
   @override
   void dispose() {
+    _gridTimer?.cancel();
+    _entrance.dispose();
+    _gridEntrance.dispose();
     _searchController.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  Animation<double> _section(double start, {double duration = .45}) =>
+      _entrance.drive(CurveTween(curve: Interval(start, start + duration, curve: Curves.easeOutCubic)));
+
+  Animation<double> _gridItem(int index) {
+    final start = index.clamp(0, 5).toDouble() * .08;
+    return _gridEntrance.drive(CurveTween(curve: Interval(start, start + .5, curve: Curves.easeOutCubic)));
+  }
+
+  void _startGridEntrance() {
+    if (_gridStarted) return;
+    _gridStarted = true;
+    final total = _entrance.duration!;
+    final sectionStart = total * .4;
+    final elapsed = total * _entrance.value;
+    _gridTimer = Timer(sectionStart > elapsed ? sectionStart - elapsed : Duration.zero, () {
+      if (mounted) _gridEntrance.forward();
+    });
   }
 
   Future<void> _openWhatsApp() async {
@@ -58,19 +89,24 @@ class _HomeViewState extends State<HomeView> {
             controller: _scrollController,
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
-              SliverToBoxAdapter(child: _header(context)),
-              SliverToBoxAdapter(child: _guestActions(context)),
-              SliverToBoxAdapter(child: _hero(context)),
-              SliverToBoxAdapter(child: _categorySection(context)),
-              SliverToBoxAdapter(key: _productsKey, child: _productHeading(context)),
-              SliverToBoxAdapter(child: _productsList(context)),
-              SliverToBoxAdapter(child: _footer(context)),
+              SliverToBoxAdapter(child: Reveal(animation: _section(0), child: _header(context))),
+              SliverToBoxAdapter(child: Reveal(animation: _section(.06), child: _guestActions(context))),
+              SliverToBoxAdapter(
+                child: Reveal(animation: _section(.12, duration: .55), offset: 24, scaleFrom: .97, child: _hero(context)),
+              ),
+              SliverToBoxAdapter(child: Reveal(animation: _section(.24), child: _categorySection(context))),
+              SliverToBoxAdapter(key: _productsKey, child: Reveal(animation: _section(.32), child: _productHeading(context))),
+              SliverToBoxAdapter(child: Reveal(animation: _section(.4), child: _productsList(context))),
+              SliverToBoxAdapter(child: Reveal(animation: _section(.5), child: _footer(context))),
               const SliverToBoxAdapter(child: SizedBox(height: 24)),
             ],
           ),
         ),
       ),
-      bottomNavigationBar: Obx(() => NavigationBar(
+      bottomNavigationBar: Reveal(
+        animation: _section(.45),
+        offset: 24,
+        child: Obx(() => NavigationBar(
             selectedIndex: 0,
             onDestinationSelected: (index) {
               if (index == 1) Get.toNamed('/cart');
@@ -86,6 +122,7 @@ class _HomeViewState extends State<HomeView> {
               const NavigationDestination(icon: Icon(Icons.tune), label: 'حسابي'),
             ],
           )),
+      ),
     );
   }
 
@@ -241,6 +278,7 @@ class _HomeViewState extends State<HomeView> {
         if (products.isEmpty) {
           return const EmptyState(title: 'لا توجد منتجات معروضة الآن', message: 'ستظهر هنا القطع المتاحة فور نشرها في المتجر.');
         }
+        _startGridEntrance();
         final columns = MediaQuery.sizeOf(context).width >= 700 ? 3 : 2;
         return Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
@@ -255,7 +293,11 @@ class _HomeViewState extends State<HomeView> {
                 mainAxisSpacing: 12,
                 childAspectRatio: columns == 3 ? .7 : MediaQuery.sizeOf(context).width < 360 ? .56 : .63,
               ),
-              itemBuilder: (context, index) => ProductCard(product: products[index]),
+              itemBuilder: (context, index) => Reveal(
+                animation: _gridItem(index),
+                offset: 14,
+                child: ProductCard(product: products[index]),
+              ),
             ),
             if (_catalog.hasMore.value) ...[
               const SizedBox(height: 16),
