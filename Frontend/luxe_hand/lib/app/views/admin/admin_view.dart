@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -17,38 +19,65 @@ class AdminView extends StatefulWidget {
 
 class _AdminViewState extends State<AdminView> {
   late final AdminRepository _repository;
-  late Future<Map<String, dynamic>> _dashboard;
-  late Future<List<Map<String, dynamic>>> _orders;
+  Map<String, dynamic>? _dashboard;
+  List<Map<String, dynamic>>? _orders;
+  bool _dashboardFailed = false;
+  bool _ordersFailed = false;
   final Set<String> _updatingOrderIds = {};
 
   @override
   void initState() {
     super.initState();
     _repository = Get.find<AdminRepository>();
-    _reload();
-  }
-
-  void _reload() {
-    _dashboard = _repository.getDashboard();
-    _orders = _repository.getOrders();
+    _refresh();
   }
 
   Future<void> _refresh() async {
-    setState(_reload);
+    await Future.wait([_loadDashboard(), _loadOrders()]);
+  }
+
+  Future<void> _loadDashboard() async {
     try {
-      await Future.wait<Object>([_dashboard, _orders]);
+      final data = await _repository.getDashboard();
+      if (!mounted) return;
+      setState(() {
+        _dashboard = data;
+        _dashboardFailed = false;
+      });
     } on Object {
-      return;
+      if (!mounted) return;
+      if (_dashboard == null) setState(() => _dashboardFailed = true);
+    }
+  }
+
+  Future<void> _loadOrders() async {
+    try {
+      final data = await _repository.getOrders();
+      if (!mounted) return;
+      setState(() {
+        _orders = data;
+        _ordersFailed = false;
+      });
+    } on Object {
+      if (!mounted) return;
+      if (_orders == null) setState(() => _ordersFailed = true);
     }
   }
 
   Future<void> _updateStatus(String id, String status) async {
     setState(() => _updatingOrderIds.add(id));
     try {
-      await _repository.updateOrderStatus(id, status);
+      final updated = await _repository.updateOrderStatus(id, status);
       if (!mounted) return;
+      setState(() {
+        final orders = _orders;
+        if (orders == null) return;
+        final index = orders.indexWhere((order) => order['id']?.toString() == id);
+        if (index == -1) return;
+        _orders = [...orders]..[index] = {...orders[index], ...updated};
+      });
       Get.snackbar('تم تحديث الطلب', 'الحالة الجديدة: ${_statusLabel(status)}');
-      await _refresh();
+      unawaited(_loadDashboard());
     } on ApiException catch (error) {
       if (!mounted) return;
       final message = error.code == 'INVALID_ORDER_TRANSITION'
@@ -73,84 +102,101 @@ class _AdminViewState extends State<AdminView> {
       body: ScreenEntrance(
         builder: (context, entrance) => RefreshIndicator(
           onRefresh: _refresh,
-          child: ListView(
+          child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-            children: [
-              Reveal(
-                animation: entrance.at(0),
-                child: Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(color: LuxColors.charcoal, borderRadius: BorderRadius.circular(22)),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Icon(Icons.store, color: LuxColors.gold, size: 28),
-                    const SizedBox(height: 14),
-                    Text('أهلاً ${user.name}', style: Theme.of(context).textTheme.titleLarge?.copyWith(color: LuxColors.cream, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 7),
-                    Text('بيانات مباشرة من قاعدة المتجر', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: LuxColors.stone)),
-                  ]),
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+                sliver: SliverMainAxisGroup(
+                  slivers: [
+                    SliverToBoxAdapter(child: Reveal(animation: entrance.at(0), child: _welcomeCard(context, user.name))),
+                    const SliverToBoxAdapter(child: SizedBox(height: 22)),
+                    SliverToBoxAdapter(child: Reveal(animation: entrance.at(.08), child: _summarySection(context))),
+                    const SliverToBoxAdapter(child: SizedBox(height: 24)),
+                    SliverToBoxAdapter(child: Reveal(animation: entrance.at(.16), child: _ordersHeader(context))),
+                    const SliverToBoxAdapter(child: SizedBox(height: 8)),
+                    ..._orderSlivers(entrance),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 22),
-              Reveal(
-                animation: entrance.at(.08),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Text('ملخص المتجر', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 12),
-                  FutureBuilder<Map<String, dynamic>>(
-                    future: _dashboard,
-                    builder: (context, snapshot) {
-                      if (snapshot.connectionState == ConnectionState.waiting) return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
-                      if (snapshot.hasError || !snapshot.hasData) return _RetryCard(message: 'تعذر تحميل ملخص المتجر.', onRetry: _refresh);
-                      final data = snapshot.data!;
-                      final products = _count(data['products'], 'total');
-                      final categories = _count(data['categories'], 'total');
-                      final users = _count(data['users'], 'total');
-                      final orderData = data['orders'];
-                      return Column(children: [
-                        Row(children: [
-                          Expanded(child: _MetricCard(title: 'المنتجات النشطة', value: _count(data['products'], 'active'), detail: 'من $products')),
-                          const SizedBox(width: 10),
-                          Expanded(child: _MetricCard(title: 'الفئات', value: _count(data['categories'], 'active'), detail: 'من $categories')),
-                        ]),
-                        const SizedBox(height: 10),
-                        Row(children: [
-                          Expanded(child: _MetricCard(title: 'العملاء', value: users, detail: 'حساب')),
-                          const SizedBox(width: 10),
-                          Expanded(child: _MetricCard(title: 'طلبات معلّقة', value: _count(orderData, 'pending'), detail: 'من ${_count(orderData, 'total')}')),
-                        ]),
-                        const SizedBox(height: 10),
-                        _MetricCard(title: 'إيراد مدفوع', value: '${data['paidRevenue'] ?? '0'} ر.ي', detail: 'الطلبات المؤكدة فقط'),
-                      ]);
-                    },
-                  ),
-                ]),
-              ),
-              const SizedBox(height: 24),
-              Reveal(
-                animation: entrance.at(.16),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Row(children: [
-                    Expanded(child: Text('أحدث الطلبات', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700))),
-                    TextButton(onPressed: _refresh, child: const Text('تحديث')),
-                  ]),
-                  const SizedBox(height: 8),
-                  FutureBuilder<List<Map<String, dynamic>>>(
-                    future: _orders,
-                    builder: (context, snapshot) {
-                      if (snapshot.connectionState == ConnectionState.waiting) return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
-                      if (snapshot.hasError || !snapshot.hasData) return _RetryCard(message: 'تعذر تحميل الطلبات.', onRetry: _refresh);
-                      if (snapshot.data!.isEmpty) return const Card(child: Padding(padding: EdgeInsets.all(20), child: Text('لا توجد طلبات حتى الآن.', textAlign: TextAlign.center)));
-                      return Column(children: snapshot.data!.map((order) => _orderCard(context, order)).toList(growable: false));
-                    },
-                  ),
-                ]),
               ),
             ],
           ),
         ),
       ),
     );
+  }
+
+  Widget _welcomeCard(BuildContext context, String name) => Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(color: LuxColors.charcoal, borderRadius: BorderRadius.circular(22)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Icon(Icons.store, color: LuxColors.gold, size: 28),
+          const SizedBox(height: 14),
+          Text('أهلاً $name', style: Theme.of(context).textTheme.titleLarge?.copyWith(color: LuxColors.cream, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 7),
+          Text('بيانات مباشرة من قاعدة المتجر', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: LuxColors.stone)),
+        ]),
+      );
+
+  Widget _summarySection(BuildContext context) {
+    final data = _dashboard;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('ملخص المتجر', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
+      const SizedBox(height: 12),
+      if (data == null)
+        _dashboardFailed
+            ? _RetryCard(message: 'تعذر تحميل ملخص المتجر.', onRetry: _refresh)
+            : const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))
+      else ...[
+        Row(children: [
+          Expanded(child: _MetricCard(title: 'المنتجات النشطة', value: _count(data['products'], 'active'), detail: 'من ${_count(data['products'], 'total')}')),
+          const SizedBox(width: 10),
+          Expanded(child: _MetricCard(title: 'الفئات', value: _count(data['categories'], 'active'), detail: 'من ${_count(data['categories'], 'total')}')),
+        ]),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(child: _MetricCard(title: 'العملاء', value: _count(data['users'], 'total'), detail: 'حساب')),
+          const SizedBox(width: 10),
+          Expanded(child: _MetricCard(title: 'طلبات معلّقة', value: _count(data['orders'], 'pending'), detail: 'من ${_count(data['orders'], 'total')}')),
+        ]),
+        const SizedBox(height: 10),
+        _MetricCard(title: 'إيراد مدفوع', value: '${data['paidRevenue'] ?? '0'} ر.ي', detail: 'الطلبات المؤكدة فقط'),
+      ],
+    ]);
+  }
+
+  Widget _ordersHeader(BuildContext context) => Row(children: [
+        Expanded(child: Text('أحدث الطلبات', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700))),
+        TextButton(onPressed: _refresh, child: const Text('تحديث')),
+      ]);
+
+  List<Widget> _orderSlivers(EntranceAnimation entrance) {
+    final orders = _orders;
+    if (orders == null) {
+      return [
+        SliverToBoxAdapter(
+          child: _ordersFailed
+              ? _RetryCard(message: 'تعذر تحميل الطلبات.', onRetry: _refresh)
+              : const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+        ),
+      ];
+    }
+    if (orders.isEmpty) {
+      return const [
+        SliverToBoxAdapter(
+          child: Card(child: Padding(padding: EdgeInsets.all(20), child: Text('لا توجد طلبات حتى الآن.', textAlign: TextAlign.center))),
+        ),
+      ];
+    }
+    return [
+      SliverList.builder(
+        itemCount: orders.length,
+        itemBuilder: (context, index) => Reveal(
+          animation: entrance.at(.16),
+          child: _orderCard(context, orders[index]),
+        ),
+      ),
+    ];
   }
 
   Widget _orderCard(BuildContext context, Map<String, dynamic> order) {

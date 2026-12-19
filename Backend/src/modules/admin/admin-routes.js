@@ -48,15 +48,19 @@ async function audit(client, userId, action, entity, entityId, metadata = {}) {
 router.use(authenticate, requireAdmin);
 
 router.get('/dashboard', asyncHandler(async (_request, response) => {
-  const [products, categories, users, orders, revenue, recent] = await Promise.all([
-    pool.query('SELECT count(*)::int AS total, count(*) FILTER (WHERE is_active)::int AS active FROM products'),
-    pool.query('SELECT count(*)::int AS total, count(*) FILTER (WHERE is_active)::int AS active FROM categories'),
-    pool.query('SELECT count(*)::int AS total, count(*) FILTER (WHERE is_active)::int AS active FROM users'),
-    pool.query("SELECT count(*)::int AS total, count(*) FILTER (WHERE status = 'pending')::int AS pending FROM orders"),
-    pool.query("SELECT COALESCE(sum(total), 0)::numeric(14,2) AS total FROM orders WHERE payment_status = 'paid'"),
-    pool.query('SELECT id, action, entity, entity_id, metadata, created_at FROM activity_logs ORDER BY created_at DESC LIMIT 10'),
-  ]);
-  response.json({ data: { products: products.rows[0], categories: categories.rows[0], users: users.rows[0], orders: orders.rows[0], paidRevenue: revenue.rows[0].total, recentActivity: recent.rows } });
+  const result = await pool.query(
+    `SELECT
+       (SELECT json_build_object('total', count(*), 'active', count(*) FILTER (WHERE is_active)) FROM products) AS products,
+       (SELECT json_build_object('total', count(*), 'active', count(*) FILTER (WHERE is_active)) FROM categories) AS categories,
+       (SELECT json_build_object('total', count(*), 'active', count(*) FILTER (WHERE is_active)) FROM users) AS users,
+       (SELECT json_build_object('total', count(*), 'pending', count(*) FILTER (WHERE status = 'pending')) FROM orders) AS orders,
+       (SELECT COALESCE(sum(total), 0)::numeric(14,2) FROM orders WHERE payment_status = 'paid') AS "paidRevenue",
+       (SELECT COALESCE(json_agg(json_build_object(
+          'id', a.id::text, 'action', a.action, 'entity', a.entity, 'entity_id', a.entity_id,
+          'metadata', a.metadata, 'created_at', a.created_at) ORDER BY a.created_at DESC), '[]'::json)
+          FROM (SELECT id, action, entity, entity_id, metadata, created_at FROM activity_logs ORDER BY created_at DESC LIMIT 10) a) AS "recentActivity"`,
+  );
+  response.json({ data: result.rows[0] });
 }));
 
 router.get('/products', asyncHandler(async (request, response) => {
@@ -73,12 +77,17 @@ router.get('/products', asyncHandler(async (request, response) => {
 router.post('/products', asyncHandler(async (request, response) => {
   const input = parse(productSchema, request.body);
   const result = await pool.query(
-    `INSERT INTO products (category_id, name_ar, description_ar, price, stock, images, is_featured, is_active)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-     RETURNING id, category_id, name_ar, description_ar, price, stock, images, is_featured, is_active, created_at, updated_at`,
-    [input.categoryId, input.nameAr, input.descriptionAr, input.price, input.stock, input.images, input.isFeatured, input.isActive],
+    `WITH changed AS (
+       INSERT INTO products (category_id, name_ar, description_ar, price, stock, images, is_featured, is_active)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING id, category_id, name_ar, description_ar, price, stock, images, is_featured, is_active, created_at, updated_at
+     ), logged AS (
+       INSERT INTO activity_logs (user_id, action, entity, entity_id, metadata)
+       SELECT $9, 'admin.product.created', 'product', id, $10::jsonb FROM changed
+     )
+     SELECT * FROM changed`,
+    [input.categoryId, input.nameAr, input.descriptionAr, input.price, input.stock, input.images, input.isFeatured, input.isActive, request.user.id, JSON.stringify({ nameAr: input.nameAr })],
   );
-  await audit(pool, request.user.id, 'admin.product.created', 'product', result.rows[0].id, { nameAr: input.nameAr });
   response.status(201).json({ data: result.rows[0] });
 }));
 
@@ -92,21 +101,35 @@ router.patch('/products/:id', asyncHandler(async (request, response) => {
     values.push(value);
     return `${columns[key]} = $${values.length}`;
   });
+  values.push(request.user.id, JSON.stringify({ fields: Object.keys(input) }));
   const result = await pool.query(
-    `UPDATE products SET ${assignments.join(', ')}, updated_at = now() WHERE id = $1
-     RETURNING id, category_id, name_ar, description_ar, price, stock, images, is_featured, is_active, created_at, updated_at`,
+    `WITH changed AS (
+       UPDATE products SET ${assignments.join(', ')}, updated_at = now() WHERE id = $1
+       RETURNING id, category_id, name_ar, description_ar, price, stock, images, is_featured, is_active, created_at, updated_at
+     ), logged AS (
+       INSERT INTO activity_logs (user_id, action, entity, entity_id, metadata)
+       SELECT $${values.length - 1}, 'admin.product.updated', 'product', id, $${values.length}::jsonb FROM changed
+     )
+     SELECT * FROM changed`,
     values,
   );
   if (!result.rows[0]) throw new AppError(404, 'PRODUCT_NOT_FOUND', 'Product not found.');
-  await audit(pool, request.user.id, 'admin.product.updated', 'product', id, { fields: Object.keys(input) });
   response.json({ data: result.rows[0] });
 }));
 
 router.delete('/products/:id', asyncHandler(async (request, response) => {
   const id = validId(request.params.id, 'Product id');
-  const result = await pool.query('UPDATE products SET is_active = false, updated_at = now() WHERE id = $1 AND is_active = true RETURNING id', [id]);
+  const result = await pool.query(
+    `WITH changed AS (
+       UPDATE products SET is_active = false, updated_at = now() WHERE id = $1 AND is_active = true RETURNING id
+     ), logged AS (
+       INSERT INTO activity_logs (user_id, action, entity, entity_id, metadata)
+       SELECT $2, 'admin.product.archived', 'product', id, '{}'::jsonb FROM changed
+     )
+     SELECT id FROM changed`,
+    [id, request.user.id],
+  );
   if (!result.rows[0]) throw new AppError(404, 'PRODUCT_NOT_FOUND', 'Active product not found.');
-  await audit(pool, request.user.id, 'admin.product.archived', 'product', id);
   response.status(204).end();
 }));
 
@@ -118,11 +141,16 @@ router.get('/categories', asyncHandler(async (_request, response) => {
 router.post('/categories', asyncHandler(async (request, response) => {
   const input = parse(categorySchema, request.body);
   const result = await pool.query(
-    `INSERT INTO categories (name_ar, name_en, image, sort_order, is_active) VALUES ($1, $2, $3, $4, $5)
-     RETURNING id, name_ar, name_en, image, sort_order, is_active, created_at, updated_at`,
-    [input.nameAr, input.nameEn ?? null, input.image ?? null, input.sortOrder, input.isActive],
+    `WITH changed AS (
+       INSERT INTO categories (name_ar, name_en, image, sort_order, is_active) VALUES ($1, $2, $3, $4, $5)
+       RETURNING id, name_ar, name_en, image, sort_order, is_active, created_at, updated_at
+     ), logged AS (
+       INSERT INTO activity_logs (user_id, action, entity, entity_id, metadata)
+       SELECT $6, 'admin.category.created', 'category', id, $7::jsonb FROM changed
+     )
+     SELECT * FROM changed`,
+    [input.nameAr, input.nameEn ?? null, input.image ?? null, input.sortOrder, input.isActive, request.user.id, JSON.stringify({ nameAr: input.nameAr })],
   );
-  await audit(pool, request.user.id, 'admin.category.created', 'category', result.rows[0].id, { nameAr: input.nameAr });
   response.status(201).json({ data: result.rows[0] });
 }));
 
@@ -133,20 +161,35 @@ router.patch('/categories/:id', asyncHandler(async (request, response) => {
   const columns = { nameAr: 'name_ar', nameEn: 'name_en', image: 'image', sortOrder: 'sort_order', isActive: 'is_active' };
   const values = [id];
   const assignments = Object.entries(input).map(([key, value]) => { values.push(value); return `${columns[key]} = $${values.length}`; });
+  values.push(request.user.id, JSON.stringify({ fields: Object.keys(input) }));
   const result = await pool.query(
-    `UPDATE categories SET ${assignments.join(', ')}, updated_at = now() WHERE id = $1
-     RETURNING id, name_ar, name_en, image, sort_order, is_active, created_at, updated_at`, values,
+    `WITH changed AS (
+       UPDATE categories SET ${assignments.join(', ')}, updated_at = now() WHERE id = $1
+       RETURNING id, name_ar, name_en, image, sort_order, is_active, created_at, updated_at
+     ), logged AS (
+       INSERT INTO activity_logs (user_id, action, entity, entity_id, metadata)
+       SELECT $${values.length - 1}, 'admin.category.updated', 'category', id, $${values.length}::jsonb FROM changed
+     )
+     SELECT * FROM changed`,
+    values,
   );
   if (!result.rows[0]) throw new AppError(404, 'CATEGORY_NOT_FOUND', 'Category not found.');
-  await audit(pool, request.user.id, 'admin.category.updated', 'category', id, { fields: Object.keys(input) });
   response.json({ data: result.rows[0] });
 }));
 
 router.delete('/categories/:id', asyncHandler(async (request, response) => {
   const id = validId(request.params.id, 'Category id');
-  const result = await pool.query('UPDATE categories SET is_active = false, updated_at = now() WHERE id = $1 AND is_active = true RETURNING id', [id]);
+  const result = await pool.query(
+    `WITH changed AS (
+       UPDATE categories SET is_active = false, updated_at = now() WHERE id = $1 AND is_active = true RETURNING id
+     ), logged AS (
+       INSERT INTO activity_logs (user_id, action, entity, entity_id, metadata)
+       SELECT $2, 'admin.category.archived', 'category', id, '{}'::jsonb FROM changed
+     )
+     SELECT id FROM changed`,
+    [id, request.user.id],
+  );
   if (!result.rows[0]) throw new AppError(404, 'CATEGORY_NOT_FOUND', 'Active category not found.');
-  await audit(pool, request.user.id, 'admin.category.archived', 'category', id);
   response.status(204).end();
 }));
 
@@ -180,7 +223,7 @@ router.patch('/orders/:id/status', asyncHandler(async (request, response) => {
     const current = await client.query('SELECT status FROM orders WHERE id = $1 FOR UPDATE', [id]);
     if (!current.rows[0]) throw new AppError(404, 'ORDER_NOT_FOUND', 'Order not found.');
     const transitions = { pending: ['processing', 'cancelled'], processing: ['shipped', 'cancelled'], shipped: ['delivered'], delivered: [], cancelled: [] };
-    if (status !== current.rows[0].status && !transitions[current.rows[0].status].includes(status)) {
+    if (status !== current.rows[0].status && !(transitions[current.rows[0].status] ?? []).includes(status)) {
       throw new AppError(409, 'INVALID_ORDER_TRANSITION', 'This order cannot transition to the requested status.');
     }
     if (status === 'cancelled' && current.rows[0].status !== 'cancelled') {

@@ -17,11 +17,13 @@ class AdminRepository {
     return data.whereType<Map<String, dynamic>>().toList(growable: false);
   }
 
-  Future<void> updateOrderStatus(String orderId, String status) async {
-    await _api.patch(
+  Future<Map<String, dynamic>> updateOrderStatus(String orderId, String status) async {
+    final data = (await _api.patch(
       '/admin/orders/$orderId/status',
       body: {'status': status},
       authenticated: true,
-    );
+    ))['data'];
+    if (data is! Map<String, dynamic>) throw const ApiException('INVALID_RESPONSE', 'Unexpected order response.');
+    return data;
   }
 }
