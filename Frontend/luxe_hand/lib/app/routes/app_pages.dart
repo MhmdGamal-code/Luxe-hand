@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../views/admin/admin_view.dart';
@@ -12,48 +11,76 @@ import '../views/cart/checkout_view.dart';
 import '../views/home/home_view.dart';
 import '../views/settings/settings_view.dart';
 import '../views/splash_view.dart';
+import 'app_transitions.dart';
 
 class AppPages {
   AppPages._();
 
   static const initialRoute = '/splash';
+  static const _screenTransition = ScreenRiseTransition();
+  static const _screenTransitionDuration = Duration(milliseconds: 360);
+
   static final pages = <GetPage<dynamic>>[
     GetPage(name: '/splash', page: () => const SplashView()),
     GetPage(
       name: '/home',
       page: () => const HomeView(),
-      customTransition: const _HomeRevealTransition(),
+      customTransition: const HomeRevealTransition(),
       transitionDuration: const Duration(milliseconds: 480),
     ),
-    GetPage(name: '/login', page: () => const LoginView()),
-    GetPage(name: '/register', page: () => const RegisterView()),
-    GetPage(name: '/verify-email', page: () => const VerifyEmailView()),
-    GetPage(name: '/forgot-password', page: () => const ForgotPasswordView()),
-    GetPage(name: '/reset-password', page: () => const ResetPasswordView()),
-    GetPage(name: '/cart', page: () => const CartView()),
-    GetPage(name: '/checkout', page: () => const CheckoutView()),
-    GetPage(name: '/settings', page: () => const SettingsView()),
-    GetPage(name: '/admin', page: () => const AdminView()),
+    GetPage(
+      name: '/login',
+      page: () => const LoginView(),
+      customTransition: _screenTransition,
+      transitionDuration: _screenTransitionDuration,
+    ),
+    GetPage(
+      name: '/register',
+      page: () => const RegisterView(),
+      customTransition: _screenTransition,
+      transitionDuration: _screenTransitionDuration,
+    ),
+    GetPage(
+      name: '/verify-email',
+      page: () => const VerifyEmailView(),
+      customTransition: _screenTransition,
+      transitionDuration: _screenTransitionDuration,
+    ),
+    GetPage(
+      name: '/forgot-password',
+      page: () => const ForgotPasswordView(),
+      customTransition: _screenTransition,
+      transitionDuration: _screenTransitionDuration,
+    ),
+    GetPage(
+      name: '/reset-password',
+      page: () => const ResetPasswordView(),
+      customTransition: _screenTransition,
+      transitionDuration: _screenTransitionDuration,
+    ),
+    GetPage(
+      name: '/cart',
+      page: () => const CartView(),
+      customTransition: _screenTransition,
+      transitionDuration: _screenTransitionDuration,
+    ),
+    GetPage(
+      name: '/checkout',
+      page: () => const CheckoutView(),
+      customTransition: _screenTransition,
+      transitionDuration: _screenTransitionDuration,
+    ),
+    GetPage(
+      name: '/settings',
+      page: () => const SettingsView(),
+      customTransition: _screenTransition,
+      transitionDuration: _screenTransitionDuration,
+    ),
+    GetPage(
+      name: '/admin',
+      page: () => const AdminView(),
+      customTransition: _screenTransition,
+      transitionDuration: _screenTransitionDuration,
+    ),
   ];
-}
-
-class _HomeRevealTransition extends CustomTransition {
-  const _HomeRevealTransition();
-
-  @override
-  Widget buildTransition(
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-    Widget child,
-  ) {
-    final curved = animation.drive(CurveTween(curve: Curves.easeOutCubic));
-    return FadeTransition(
-      opacity: curved,
-      child: ScaleTransition(
-        scale: curved.drive(Tween<double>(begin: 1.03, end: 1)),
-        child: child,
-      ),
-    );
-  }
 }
