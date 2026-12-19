@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../views/admin/admin_view.dart';
@@ -18,7 +19,12 @@ class AppPages {
   static const initialRoute = '/splash';
   static final pages = <GetPage<dynamic>>[
     GetPage(name: '/splash', page: () => const SplashView()),
-    GetPage(name: '/home', page: () => const HomeView()),
+    GetPage(
+      name: '/home',
+      page: () => const HomeView(),
+      customTransition: const _HomeRevealTransition(),
+      transitionDuration: const Duration(milliseconds: 480),
+    ),
     GetPage(name: '/login', page: () => const LoginView()),
     GetPage(name: '/register', page: () => const RegisterView()),
     GetPage(name: '/verify-email', page: () => const VerifyEmailView()),
@@ -29,4 +35,25 @@ class AppPages {
     GetPage(name: '/settings', page: () => const SettingsView()),
     GetPage(name: '/admin', page: () => const AdminView()),
   ];
+}
+
+class _HomeRevealTransition extends CustomTransition {
+  const _HomeRevealTransition();
+
+  @override
+  Widget buildTransition(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    final curved = animation.drive(CurveTween(curve: Curves.easeOutCubic));
+    return FadeTransition(
+      opacity: curved,
+      child: ScaleTransition(
+        scale: curved.drive(Tween<double>(begin: 1.03, end: 1)),
+        child: child,
+      ),
+    );
+  }
 }
